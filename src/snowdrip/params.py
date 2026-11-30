@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 RHO_WATER = 1000.0
 RHO_I = 917.0
 RHO_SNOW = 350.0
-RHO_CO = 830.0              # pore close-off
+RHO_II = 830.0              # infiltration ice: impermeable to percolating water (as CFM)
 CP = 2097.0                 # J/kg/K (as CFM)
 LF = 3.335e5                # J/kg (as CFM)
 SEC_PER_YEAR = 31557600.0

@@ -113,10 +113,11 @@ the hard cut-off max(0, 1 - 1/h) has to get into older firn, which is only possi
 pores:
 
     s(h, phi) = (1 - phi) s_closed + phi s_open,    s_closed = max(0, 1 - 1/h),    s_open = 1 - (1 - exp(-h))/h
-    phi = clip((rho_c - rho_deep_c) / (rho_c - rho_snow), 0, 1),   rho_c = 830 kg m-3
+    phi = clip((rho_ii - rho_deep_c) / (rho_ii - rho_snow), 0, 1),   rho_ii = 830 kg m-3
 
-with rho_deep_c the firn density of the cold branch (below) and rho_c pore close-off (also CFM's
-impermeable density). Rain falls on a mostly cold snowpack and percolates past the warm surface
+with rho_deep_c the firn density of the cold branch (below) and rho_ii the density of infiltration
+ice, which percolating water no longer enters (CFM's impermeable density; observed 843-873 kg m-3,
+Harper et al. 2012, Machguth et al. 2016). Not the dry-firn pore close-off density. Rain falls on a mostly cold snowpack and percolates past the warm surface
 layer: if h > 1 all retained rain refreezes at ell_d, otherwise it is split like melt.
 
 Optional preferential flow (`Params.f_pf`, default 0 = v1.0, the CFM emulation): a fraction f_pf
@@ -246,7 +247,7 @@ within 60 m); one crossing is returned.
 | P_max | 1 - rho_snow/rho_ice = 0.62 | pore-space limit on retention (not fitted) |
 | k | 0.34 W/m/K | conductivity of the buried-heat path, sets G; calibrated on CFM |
 | tau_w | 7 days (1 day in the CFM benchmark) | weather decorrelation time, sets ell_s; property of the forcing, measured (PROMICE), not fitted |
-| rho_c | 830 kg m-3 | pore close-off (not fitted) |
+| rho_ii | 830 kg m-3 | infiltration ice, impermeable (as CFM; not fitted) |
 | f_pf | 0 | optional preferential-flow bypass of the cold wave; 0 in v1.0 (CFM emulation) |
 
 ## Comparison with CFM

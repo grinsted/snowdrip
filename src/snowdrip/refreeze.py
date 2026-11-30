@@ -32,7 +32,7 @@ import warnings
 
 import numpy as np
 
-from .params import CP, LF, RHO_CO, RHO_I, RHO_SNOW, RHO_WATER, SEC_PER_YEAR, resolve
+from .params import CP, LF, RHO_II, RHO_I, RHO_SNOW, RHO_WATER, SEC_PER_YEAR, resolve
 
 W_TOL = 1e-6                # m w.e./yr, convergence of the temperate retention
 
@@ -116,7 +116,7 @@ def firn(S, M, T_sfc, f_c, rain=0.0, p=None, z=None, regime=None, **params):
     W_c = min(water, p.p_max * S)
     bdot_c = S - M + W_c
     rho_deep_c = RHO_SNOW + (RHO_I - RHO_SNOW) * refrozen_share(W_c, bdot_c)
-    phi = float(np.clip((RHO_CO - rho_deep_c) / (RHO_CO - RHO_SNOW), 0.0, 1.0))
+    phi = float(np.clip((RHO_II - rho_deep_c) / (RHO_II - RHO_SNOW), 0.0, 1.0))
 
     def density(W, bdot):
         rho_deep = RHO_SNOW + (RHO_I - RHO_SNOW) * refrozen_share(W, bdot)
