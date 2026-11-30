@@ -53,7 +53,7 @@ def _melt_monthly(T_m, S, R, SW_m, p):
     """Annual melt [m w.e./yr] from monthly means T_m [C] and SW_m [W m-2], (..., 12), snowfall S and rain R."""
     SW_m = _shortwave_or_zero(SW_m, p)
     M_snow = p.beta_T_snow * degree_days(T_m, p.sigma_w, -(p.beta_SW_snow * SW_m + p.beta_0_snow) / p.beta_T_snow)
-    M_ice = p.beta_T_ice * degree_days(T_m, p.sigma_w, -p.beta_SW_ice * SW_m / p.beta_T_ice)
+    M_ice = p.beta_T_ice * degree_days(T_m, p.sigma_w, -(p.beta_SW_ice * SW_m + p.beta_0_ice) / p.beta_T_ice)
     return _scalar(_combine(M_snow, M_ice, S, R, p))
 
 
@@ -63,7 +63,7 @@ def melt_daily(T_d, S, R=0.0, SW_d=None, p=None, n_years=1.0, **params):
     p = resolve(p, params)
     T_d, SW_d = np.asarray(T_d, float), _shortwave_or_zero(SW_d, p)
     M_snow = np.sum(np.maximum(p.beta_T_snow * T_d + p.beta_SW_snow * SW_d + p.beta_0_snow, 0.0)) / n_years
-    M_ice = np.sum(np.maximum(p.beta_T_ice * T_d + p.beta_SW_ice * SW_d, 0.0)) / n_years
+    M_ice = np.sum(np.maximum(p.beta_T_ice * T_d + p.beta_SW_ice * SW_d + p.beta_0_ice, 0.0)) / n_years
     return float(_combine(M_snow, M_ice, S, R, p))
 
 

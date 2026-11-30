@@ -79,3 +79,19 @@ def test_melt_daily():
     q = sd.degree_day_params(sd.Params(sigma_w=SIGMA))
     pdd = np.sum(np.maximum(T, 0))
     assert sd.melt_daily(T, 0.3, 0.05, p=q) == pytest.approx(degree_day_melt(pdd, 0.3, 0.05, 0.004, 0.008, q.p_max))
+
+
+def test_measured_sw_ice():
+    """The ice coefficients for measured shortwave: the ice threshold includes the shortwave and constant terms, and
+    the daily and monthly forms agree in the limit of no weather spread."""
+    p = sd.measured_sw_params(sd.Params(sigma_w=SIGMA))
+    assert (p.beta_T_ice, p.beta_SW_ice, p.beta_0_ice) == (2.14e-3, 0.150e-3, -5.34e-3)
+    assert p.beta_T_snow == sd.Params().beta_T_snow                       # snow unchanged
+    T, S, R = TEMPERATE_T_M, 0.2, 0.04
+    A = p.p_max * S - R
+    Ms = p.beta_T_snow * sd.degree_days(T, SIGMA, -(p.beta_SW_snow * SW_SUMMER + p.beta_0_snow) / p.beta_T_snow)
+    Mi = p.beta_T_ice * sd.degree_days(T, SIGMA, -(p.beta_SW_ice * SW_SUMMER + p.beta_0_ice) / p.beta_T_ice)
+    assert Ms > A > 0
+    assert _melt_monthly(T, S, R, SW_SUMMER, p) == pytest.approx(A + (1 - A / Ms) * Mi, rel=1e-12)
+    q = sd.degree_day_params(p)
+    assert q.beta_0_ice == 0.0 and q.beta_SW_ice == 0.0
