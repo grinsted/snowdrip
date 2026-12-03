@@ -20,14 +20,14 @@ def run(T_m, P_m, SW_m=None, p=None, z=None, regime=None, **params):
     """
     p = resolve(p, params)
     s = surface_forcing(T_m, P_m, SW_m, p)
-    return s | firn(s["S"], s["M"], s["T_sfc"], s["f_c"], s["R"], p, z, regime)
+    return s | firn(s["S"], s["M"], s["T_sfc"], s["f_cold"], s["R"], p, z, regime)
 
 
 def _full_balance(s, p):
     if s["S"] <= 1e-9:
         return -s["M"]
     with np.errstate(invalid="ignore", divide="ignore", over="ignore"):
-        return firn(s["S"], s["M"], s["T_sfc"], s["f_c"], s["R"], p, z=_Z_10M)["bdot"]
+        return firn(s["S"], s["M"], s["T_sfc"], s["f_cold"], s["R"], p, z=_Z_10M)["bdot"]
 
 
 def _cold_balance(s, p):

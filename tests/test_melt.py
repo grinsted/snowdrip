@@ -1,3 +1,4 @@
+import dataclasses
 import numpy as np
 import pytest
 from scipy.stats import norm
@@ -42,11 +43,11 @@ def test_melt_shortwave():
     assert 0.0 < m0 < m1 < m2                                     # sunshine adds melt
     T_star = -(p.beta_SW_snow * SW_SUMMER + p.beta_0_snow) / p.beta_T_snow   # snow only (pores not full here)
     assert m1 == pytest.approx(p.beta_T_snow * sd.degree_days(T, SIGMA, T_star), rel=1e-12)
-    # pores full: the rest melts as ice, with T*_ice = 0 (beta_SW_ice = 0)
+    # pores full: the rest melts as ice, in the same form with the ice coefficients
     S2 = 0.2
     A = p.p_max * S2 - R
     Ms = p.beta_T_snow * sd.degree_days(TEMPERATE_T_M, SIGMA, -(p.beta_SW_snow * SW_SUMMER + p.beta_0_snow) / p.beta_T_snow)
-    Mi = p.beta_T_ice * sd.degree_days(TEMPERATE_T_M, SIGMA)
+    Mi = p.beta_T_ice * sd.degree_days(TEMPERATE_T_M, SIGMA, -(p.beta_SW_ice * SW_SUMMER + p.beta_0_ice) / p.beta_T_ice)
     assert Ms > A > 0
     assert _melt_monthly(TEMPERATE_T_M, S2, R, SW_SUMMER, p) == pytest.approx(A + (1 - A / Ms) * Mi, rel=1e-12)
 
@@ -60,7 +61,7 @@ def test_vectorised():
         V = sd.surface_forcing(T, P, sw, p)
         for i in range(len(T)):
             one = sd.surface_forcing(T[i], P[i], None if sw is None else SW[i], p)
-            for k in ("S", "R", "M", "T_sfc", "f_c", "T_mu"):
+            for k in ("S", "R", "M", "T_sfc", "f_cold", "T_mu"):
                 assert V[k][i] == pytest.approx(one[k], rel=1e-12, abs=1e-15)
     assert isinstance(_melt_monthly(T[0], 1.0, 0.1, SW[0], sd.Params(sigma_w=SIGMA)), float)
 
@@ -72,7 +73,7 @@ def test_melt_daily():
     p = sd.Params(sigma_w=SIGMA)
     for S, R in [(3.0, 0.1), (0.3, 0.05)]:
         Ms = np.sum(np.maximum(p.beta_T_snow * T + p.beta_SW_snow * SW + p.beta_0_snow, 0))
-        Mi = np.sum(np.maximum(p.beta_T_ice * T, 0))
+        Mi = np.sum(np.maximum(p.beta_T_ice * T + p.beta_SW_ice * SW + p.beta_0_ice, 0))
         A = p.p_max * S - R
         exp = Ms if Ms <= A else A + (1 - A / Ms) * Mi
         assert sd.melt_daily(T, S, R, SW, p) == pytest.approx(exp, rel=1e-12)
@@ -81,12 +82,11 @@ def test_melt_daily():
     assert sd.melt_daily(T, 0.3, 0.05, p=q) == pytest.approx(degree_day_melt(pdd, 0.3, 0.05, 0.004, 0.008, q.p_max))
 
 
-def test_measured_sw_ice():
-    """The ice coefficients for measured shortwave: the ice threshold includes the shortwave and constant terms, and
-    the daily and monthly forms agree in the limit of no weather spread."""
-    p = sd.measured_sw_params(sd.Params(sigma_w=SIGMA))
-    assert (p.beta_T_ice, p.beta_SW_ice, p.beta_0_ice) == (2.14e-3, 0.150e-3, -5.34e-3)
-    assert p.beta_T_snow == sd.Params().beta_T_snow                       # snow unchanged
+def test_ice_shortwave_form():
+    """With the measured-forcing preset ice melts in the same form as snow; snow is unchanged."""
+    p = sd.measured_forcing_params(sd.Params(sigma_w=SIGMA))
+    assert (p.beta_T_ice, p.beta_SW_ice, p.beta_0_ice) == (7.70e-3, 0.0585e-3, -3.87e-3)
+    assert p.beta_T_snow == sd.Params().beta_T_snow and sd.measured_forcing_params(beta_T_ice=1e-3).beta_T_ice == 1e-3
     T, S, R = TEMPERATE_T_M, 0.2, 0.04
     A = p.p_max * S - R
     Ms = p.beta_T_snow * sd.degree_days(T, SIGMA, -(p.beta_SW_snow * SW_SUMMER + p.beta_0_snow) / p.beta_T_snow)

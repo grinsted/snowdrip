@@ -37,7 +37,7 @@ def test_run_is_the_two_steps():
     p = sd.Params(sigma_w=SIGMA)
     r = sd.run(T_M["temperate"], P_M, SW_SUMMER, p)
     f = sd.surface_forcing(T_M["temperate"], P_M, SW_SUMMER, p)
-    o = sd.firn(f["S"], f["M"], f["T_sfc"], f["f_c"], f["R"], p)
+    o = sd.firn(f["S"], f["M"], f["T_sfc"], f["f_cold"], f["R"], p)
     for key, value in (f | o).items():
         assert np.array_equal(r[key], value, equal_nan=True) if np.ndim(value) else r[key] == value or np.isnan(value), key
 

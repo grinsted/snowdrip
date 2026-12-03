@@ -1,10 +1,11 @@
 """
 Temperature-index melt over a climatological year.
 
-Daily melt on surface s (snow, ice) is m_s = max(0, beta_T_s T + beta_SW_s SW + beta_0_s): degree days above
-the threshold T*_s = -(beta_SW_s SW + beta_0_s) / beta_T_s. Over Gaussian daily weather (p.sigma_w) about each
-monthly mean the melt potential is M_s = beta_T_s PDD(T*_s). The surface melts as snow until melt and rain fill
-the pores of the year's snow, A = max(0, p_max S - R), and as ice after that:
+Snow and ice each have their own coefficients. Daily melt is m = max(0, beta_T T + beta_SW SW + beta_0): degree days
+above the threshold T* = -(beta_SW SW + beta_0) / beta_T. Over Gaussian daily weather (p.sigma_w) about each monthly
+mean the melt potential of snow is M_snow = beta_T_snow PDD(T*_snow), likewise M_ice for ice.
+The surface melts as snow until melt and rain fill the pores of the year's snow, A = max(0, p_max S - R), and as ice
+after that:
 
     M = min(M_snow, A) + max(0, 1 - A / M_snow) M_ice.
 """
@@ -72,7 +73,7 @@ def surface_forcing(T_m, P_m, SW_m=None, p=None, **params):
     Inputs of firn() from a climatological year: monthly mean temperature T_m [C], precipitation P_m
     [m w.e./yr] and shortwave radiation SW_m [W m-2] at the elevation of interest, (..., 12), with daily weather
     of spread sigma_w about each monthly mean. Returns snowfall S, rain R and melt M [m w.e./yr],
-    T_sfc = mean(min(T, 0)) [C], the cold-season fraction f_c and the annual mean T_mu [C].
+    T_sfc = mean(min(T, 0)) [C], the cold-season fraction f_cold and the annual mean T_mu [C].
     Parameters: p (default Params()), with keyword overrides, e.g. surface_forcing(T_m, P_m, SW_m, sigma_w=2.5).
     """
     p = resolve(p, params)
@@ -81,8 +82,8 @@ def surface_forcing(T_m, P_m, SW_m=None, p=None, **params):
     sigma_w = p.sigma_w
     x = T_m / sigma_w
     T_sfc = np.sum(w * (T_m * ndtr(-x) - sigma_w * _pdf(x)), axis=-1)
-    f_c = np.sum(w * ndtr(-x), axis=-1)
+    f_cold = np.sum(w * ndtr(-x), axis=-1)
     R = np.sum(w * P_m * ndtr(-((p.rain_threshold - T_m) / sigma_w)), axis=-1)
     S = np.sum(w * P_m, axis=-1) - R
     M = _melt_monthly(T_m, S, R, SW_m, p)
-    return dict(S=S, R=R, M=M, T_sfc=T_sfc, f_c=f_c, T_mu=np.sum(w * T_m, axis=-1))
+    return dict(S=S, R=R, M=M, T_sfc=T_sfc, f_cold=f_cold, T_mu=np.sum(w * T_m, axis=-1))

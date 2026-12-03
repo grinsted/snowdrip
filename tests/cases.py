@@ -18,4 +18,4 @@ SW_SUMMER = np.array([20, 60, 130, 210, 280, 310, 290, 220, 150, 80, 30, 10], fl
 def model(case, **params):
     p = dataclasses.replace(sd.degree_day_params(), sigma_w=SIGMA, **params)
     f = sd.surface_forcing(T_M[case], P_M, p=p)
-    return f, sd.firn(f["S"], f["M"], f["T_sfc"], f["f_c"], f["R"], p)
+    return f, sd.firn(f["S"], f["M"], f["T_sfc"], f["f_cold"], f["R"], p)

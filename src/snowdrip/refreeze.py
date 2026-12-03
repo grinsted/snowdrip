@@ -32,7 +32,7 @@ import warnings
 
 import numpy as np
 
-from .params import CP, LF, RHO_II, RHO_I, RHO_SNOW, RHO_WATER, SEC_PER_YEAR, resolve
+from .params import CP, LF, RHO_IMP, RHO_I, RHO_SNOW, RHO_WATER, SEC_PER_YEAR, resolve
 
 W_TOL = 1e-6                # m w.e./yr, convergence of the temperate retention
 
@@ -42,9 +42,9 @@ def equivalent_burial(k, ell):
     return k / ell * SEC_PER_YEAR / (RHO_WATER * CP)
 
 
-def skin_depth(k, f_c=1.0):
-    """Depth [m] winter cold reaches into snow during a cold season of f_c years."""
-    return np.sqrt(k / (RHO_SNOW * CP) * f_c * SEC_PER_YEAR / np.pi)
+def skin_depth(k, f_cold=1.0):
+    """Depth [m] winter cold reaches into snow during a cold season of f_cold years."""
+    return np.sqrt(k / (RHO_SNOW * CP) * f_cold * SEC_PER_YEAR / np.pi)
 
 
 def shallow_depth(tau_w_days, k_snow):
@@ -68,13 +68,13 @@ def refrozen_share(W, bdot):
     return min(W / bdot, 1.0) if bdot > 0.0 else 1.0
 
 
-def deep_share(h, phi, f_pf=0.0):
+def deep_share(h, phi, f_bypass=0.0):
     """Share of the water held beyond the reach of the winter cold, for snowpack thickness h (in skin depths)
-    and open porosity phi of the firn below; f_pf lets a further fraction bypass the cold as preferential flow."""
+    and open porosity phi of the firn below; f_bypass lets a further fraction bypass the cold as preferential flow."""
     s_closed = max(0.0, 1.0 - 1.0 / h)
     s_open = 1.0 - (1.0 - np.exp(-h)) / h
     s = (1.0 - phi) * s_closed + phi * s_open
-    return s + f_pf * (1.0 - s)
+    return s + f_bypass * (1.0 - s)
 
 
 def temperate_weight(E_C, E_T):
@@ -91,10 +91,10 @@ def ablation_column_density(z):
     return np.full_like(np.asarray(z, dtype=float), RHO_I)
 
 
-def firn(S, M, T_sfc, f_c, rain=0.0, p=None, z=None, regime=None, **params):
+def firn(S, M, T_sfc, f_cold, rain=0.0, p=None, z=None, regime=None, **params):
     """
     The firn model for snowfall S, melt M and rain [m w.e./yr], surface temperature T_sfc = mean(min(T, 0)) [C]
-    and cold-season fraction f_c (surface_forcing() gives them). z: depth grid [m] (default 0-20 m); regime:
+    and cold-season fraction f_cold (surface_forcing() gives them). z: depth grid [m] (default 0-20 m); regime:
     None (blend), "cold" or "temperate". Parameters: p (default Params()), with keyword overrides.
 
     Returns a dict: retained water W, runoff, net accumulation bdot, ablation, T_deep, T10m, rho_deep, the
@@ -106,7 +106,7 @@ def firn(S, M, T_sfc, f_c, rain=0.0, p=None, z=None, regime=None, **params):
     z = np.arange(0.0, 20.0 + 1e-9, 0.1) if z is None else z
     H_snow = S * RHO_WATER / RHO_SNOW
     k_snow = snow_conductivity(RHO_SNOW)
-    ell_c = skin_depth(k_snow, f_c)
+    ell_c = skin_depth(k_snow, f_cold)
     h = H_snow / ell_c
     cold_per_water = CP * -T_sfc / LF
     ell_s = shallow_depth(p.tau_w, k_snow)
@@ -116,7 +116,7 @@ def firn(S, M, T_sfc, f_c, rain=0.0, p=None, z=None, regime=None, **params):
     W_c = min(water, p.p_max * S)
     bdot_c = S - M + W_c
     rho_deep_c = RHO_SNOW + (RHO_I - RHO_SNOW) * refrozen_share(W_c, bdot_c)
-    phi = float(np.clip((RHO_II - rho_deep_c) / (RHO_II - RHO_SNOW), 0.0, 1.0))
+    phi = float(np.clip((RHO_IMP - rho_deep_c) / (RHO_IMP - RHO_SNOW), 0.0, 1.0))
 
     def density(W, bdot):
         rho_deep = RHO_SNOW + (RHO_I - RHO_SNOW) * refrozen_share(W, bdot)
@@ -124,7 +124,7 @@ def firn(S, M, T_sfc, f_c, rain=0.0, p=None, z=None, regime=None, **params):
 
     # cold branch; retained rain refreezes deep when the snowpack exceeds the cold wave
     Lam = LF / CP - T_sfc
-    share = deep_share(h, phi, p.f_pf)
+    share = deep_share(h, phi, p.f_bypass)
     W_rain = W_c * rain / water if water > 0 else 0.0
     W_deep = share * (W_c - W_rain) + (W_rain if h > 1 else share * W_rain)
     dT_s = (W_c - W_deep) * Lam / (bdot_c + equivalent_burial(k_snow, ell_s))
@@ -150,9 +150,9 @@ def firn(S, M, T_sfc, f_c, rain=0.0, p=None, z=None, regime=None, **params):
 
     # water excess of each state, on the water that reaches the firn within ell_c
     f_new = min(1.0, h)
-    f_a = (f_new + (1.0 - f_new) * phi) * (W_c / water if water > 0 else 1.0)
-    E_C = f_a * W_c / (cold_per_water * (max(bdot_c, 0.0) + equivalent_burial(p.k, ell_c))) - 1.0
-    E_T = f_a * W_c / (cold_per_water * (max(temp["bdot"], 0.0) + G_T)) - 1.0
+    f_access = (f_new + (1.0 - f_new) * phi) * (W_c / water if water > 0 else 1.0)
+    E_C = f_access * W_c / (cold_per_water * (max(bdot_c, 0.0) + equivalent_burial(p.k, ell_c))) - 1.0
+    E_T = f_access * W_c / (cold_per_water * (max(temp["bdot"], 0.0) + G_T)) - 1.0
     w_T = {"cold": 0.0, "temperate": 1.0}.get(regime, temperate_weight(E_C, E_T))
 
     def mix(a, b):

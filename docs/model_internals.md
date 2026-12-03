@@ -14,7 +14,7 @@ Fluxes in m w.e./yr, depths in m of snow.
 | S, R | snowfall and rain; P = S + R total precipitation |
 | M | gross melt (temperature-index melt, below) |
 | T_sfc | time-mean surface temperature mean(min(T, 0)) |
-| f_c | cold-season fraction Prob(T < 0) (from the climatological year) |
+| f_cold | cold-season fraction Prob(T < 0) (from the climatological year) |
 | W | retained (refrozen) water; corresponds to RF in RACMO/MAR budgets |
 | Q | runoff = M + R - W (RU) |
 | bdot | net accumulation S - M + W |
@@ -25,18 +25,23 @@ Fluxes in m w.e./yr, depths in m of snow.
 
 ### Melt
 
-Daily melt on surface s (snow, ice) is max(0, beta_T,s T + beta_SW,s SW + beta_0,s), for snow the simplified
+Snow and ice each have their own coefficients. Daily melt is m = max(0, beta_T T + beta_SW SW + beta_0), for snow the simplified
 energy balance of Giesen and Oerlemans (2012): degree days above the threshold
-T*_s = -(beta_SW,s SW + beta_0,s) / beta_T,s, which the shortwave radiation lowers below 0 C, so that
+T* = -(beta_SW SW + beta_0) / beta_T, which the shortwave radiation lowers below 0 C, so that
 snow melts on sunny days with sub-freezing air (half of the melt at KAN_U falls on such days). Over
-the Gaussian daily weather of each month the melt potential is M_s = beta_T,s PDD(T*_s)
+the Gaussian daily weather of each month the melt potential of snow is M_snow = beta_T,snow PDD(T*_snow), likewise M_ice for ice
 (`degree_days`, `surface_forcing`). The surface melts as snow until melt and rain fill the pores of
 the year's snow, A = max(0, P_max S - R) of melt, and as ice after that:
 
     M = min(M_snow, A) + max(0, 1 - A / M_snow) M_ice
 
-beta_SW,ice = beta_0,ice = 0 in v1.0 (ice melts by degree days: the FoG profiles do not support a shortwave
-term for ice). With beta_SW = beta_0 = 0 for both surfaces this is the sequential degree-day scheme of Reeh (1991), switching
+The ice coefficients depend on the forcing. With measured or regional-climate-model forcing (Greenland;
+`measured_forcing_params`) ice melts in the same form as snow: the absorbed shortwave at an effective albedo of 0.77
+(beta_SW,ice = 0.0585 mm/day per W m-2), beta_0,ice = -3.87 mm/day and beta_T,ice = 7.70 mm/K/day, fitted to the
+PROMICE / GC-Net months that the switch assigns to ice (pores full: slush, wet and bare ice, median albedo 0.59); its
+ablation zone matches MAR's. With the ERA5 forcing of mountain glaciers (default) ice melts by degree days
+(beta_SW,ice = beta_0,ice = 0): the FoG profiles reject a shortwave term for ice with the reanalysis radiation
+(snowdrip-analysis: checks/melt_calibration.py). With beta_SW = beta_0 = 0 for both surfaces this is the sequential degree-day scheme of Reeh (1991), switching
 to ice when the snow's pores are saturated rather than when the snow is gone (`degree_day_params`,
 DDF 4 and 8 mm/K/day; the daily form `cfm_sweep.melt_degree_day_daily` drives the CFM benchmark).
 
@@ -71,7 +76,7 @@ different depths add.
 
 ## Depth scales and conductivity
 
-* **Winter cold-wave depth** ell_c = sqrt(kappa_snow f_c yr / pi): the depth winter cold reaches
+* **Winter cold-wave depth** ell_c = sqrt(kappa_snow f_cold yr / pi): the depth winter cold reaches
   into snow during the cold season. About 1.9 m in the CFM sweep (about 1.5 m in a maritime
   climate).
 * **Weather-scale depth** ell_s = sqrt(kappa_snow tau_w / pi): shallow meltwater refreezes in the
@@ -113,20 +118,20 @@ the hard cut-off max(0, 1 - 1/h) has to get into older firn, which is only possi
 pores:
 
     s(h, phi) = (1 - phi) s_closed + phi s_open,    s_closed = max(0, 1 - 1/h),    s_open = 1 - (1 - exp(-h))/h
-    phi = clip((rho_ii - rho_deep_c) / (rho_ii - rho_snow), 0, 1),   rho_ii = 830 kg m-3
+    phi = clip((rho_imp - rho_deep_c) / (rho_imp - rho_snow), 0, 1),   rho_imp = 830 kg m-3
 
-with rho_deep_c the firn density of the cold branch (below) and rho_ii the density of infiltration
+with rho_deep_c the firn density of the cold branch (below) and rho_imp the density of infiltration
 ice, which percolating water no longer enters (CFM's impermeable density; observed 843-873 kg m-3,
 Harper et al. 2012, Machguth et al. 2016). Not the dry-firn pore close-off density. Rain falls on a mostly cold snowpack and percolates past the warm surface
 layer: if h > 1 all retained rain refreezes at ell_d, otherwise it is split like melt.
 
-Optional preferential flow (`Params.f_pf`, default 0 = v1.0, the CFM emulation): a fraction f_pf
-of the remaining water bypasses the cold wave, s' = s + f_pf (1 - s). This moves latent heat
+Optional preferential flow (`Params.f_bypass`, default 0 = v1.0, the CFM emulation): a fraction f_bypass
+of the remaining water bypasses the cold wave, s' = s + f_bypass (1 - s). This moves latent heat
 only (retention, runoff and bdot are unchanged). CFM's bucket scheme has no preferential flow,
-and in Greenland's wet percolation zone v1.0 is too cold (see the paper notes); f_pf = 0.5
+and in Greenland's wet percolation zone v1.0 is too cold (see the paper notes); f_bypass = 0.5
 removes most of that bias at the station-driven PROMICE sites at the cost of the CFM agreement.
 
-    dT_s = (1 - s) W L' / (bdot + G_s(ell_s)),   dT_d = s W L' / (bdot + G(ell_d)),   L' = L/c + abs(T_sfc)
+    dT_s = (1 - s) W L' / (bdot + G_snow(ell_s)),   dT_d = s W L' / (bdot + G(ell_d)),   L' = L/c + abs(T_sfc)
     T_deep = min(T_sfc + dT_s + dT_d, 0)
     T(z) = T_deep - dT_s exp(-z/ell_s) - dT_d exp(-z/ell_d)
 
@@ -150,14 +155,14 @@ immediately, so no slope term is needed.
 
 Only water that reaches the firn within ell_c (the reach of the winter cold) counts against its cold supply:
 
-    f_a = [f_new + (1 - f_new) phi] * W_C / (M + R),   f_new = min(1, h)
+    f_access = [f_new + (1 - f_new) phi] * W_C / (M + R),   f_new = min(1, h)
 
 This year's snow is accessible; older firn within ell_c in proportion to its open porosity; and
 water that runs off over the saturated surface never gets there (which makes the wettest,
 lowest sites warm later than slightly higher ones, as in CFM). The relative water excess of each state:
 
-    E_C = f_a W_C / (xi (bdot_c + G(ell_c))) - 1     > 0: the cold state cannot hold
-    E_T = f_a W_C / (xi (bdot_T + G(ell_d))) - 1     > 0: the temperate state sustains itself
+    E_C = f_access W_C / (xi (bdot_c + G(ell_c))) - 1     > 0: the cold state cannot hold
+    E_T = f_access W_C / (xi (bdot_T + G(ell_d))) - 1     > 0: the temperate state sustains itself
 
 Both positive: temperate; both negative: cold. Where they disagree the model has two states
 (E_T > 0 > E_C: bistable, thick snowpacks, 0.1-0.7 K wide in T_mu, less than the interannual
@@ -206,9 +211,9 @@ the cold supply without burial, as the temperate branch at bdot = 0. bdot is mon
 temperature and continuous at the ELA where the firn just above it is temperate. Where it is cold, in
 strongly seasonal climates, retention drops across the ELA by up to ~0.5 m w.e./yr (seasonal amplitude
 18 K, P 1.5; continuous in most climates): above the ELA the cold reservoir is old firn, partly
-shielded from runoff over ice lenses (the factor W/(M + R) in f_a), below it the ice surface that all
+shielded from runoff over ice lenses (the factor W/(M + R) in f_access), below it the ice surface that all
 water touches. Letting the firn regimes run below the ELA removes the step but makes retention jump
-back to the full pore space a few K below the ELA, because f_a shrinks down-glacier.
+back to the full pore space a few K below the ELA, because f_access shrinks down-glacier.
 
 Density below the ELA is ice (`ablation_column_density`, the place for a future near-surface
 low-density layer such as observed by Chandra et al.). Temperature is not modelled there: T, T10m and
@@ -219,7 +224,7 @@ T_deep are NaN, as are the firn-only diagnostics (w_T, E_C, E_T, phi, deep_share
 `surface_forcing(T_m, P_m, SW_m)` gives the model inputs at one elevation from a
 climatological year: 12 monthly mean temperatures, each with Gaussian daily weather noise sigma_w
 (sigma_w = 3.05 K: the spread about the monthly mean that reproduces the degree days of the daily temperatures at 46 PROMICE / GC-Net stations; the raw summer weather residual is ~2.2 K), and 12 monthly precipitation rates. PDDs, T_sfc,
-f_c and the rain fraction (above `rain_threshold`) are sums of monthly Gaussians, then the temperature-index melt. A
+f_cold and the rain fraction (above `rain_threshold`) are sums of monthly Gaussians, then the temperature-index melt. A
 single Gaussian around the annual mean is not used: it fits the FoG profiles below the ELA worse (rms 0.61
 vs 0.58 m w.e./yr). `net_balance` is bdot of the full model for such a year (where the cold branch
 has no surviving firn, the cold branch's negative bdot; the sign is consistent but the value is not
@@ -238,7 +243,7 @@ within 60 m); one crossing is returned.
 | parameter | value | role |
 |---|---|---|
 | beta_T,snow, beta_SW,snow, beta_0,snow | 2.85 mm/K/day, 0.0546 mm/day per W m-2, -5.34 mm/day | snow melt; PROMICE / GC-Net energy-balance melt |
-| beta_T,ice, beta_SW,ice | 6.0 mm/K/day, 0 | ice melt; FoG mass-balance series, with LAPSE_RATE |
+| beta_T,ice, beta_SW,ice, beta_0,ice | 6.0 mm/K/day, 0, 0 (ERA5, default); 7.70, 0.0585, -3.87 (measured / RCM forcing) | ice melt; FoG mass-balance series with LAPSE_RATE, or PROMICE / GC-Net |
 | sigma_w | 3.05 K | daily spread about the monthly mean (PROMICE / GC-Net degree days); the snow coefficients belong to it |
 | LAPSE_RATE | 6.5 K/km | temperature lapse rate of the ERA5 forcing (examples/era5_forcing.py), all months; not a model parameter |
 | DDF_snow, DDF_ice | 4, 8 mm w.e./K/day | degree-day form (`degree_day_params`), used in the CFM benchmark |
@@ -247,8 +252,8 @@ within 60 m); one crossing is returned.
 | P_max | 1 - rho_snow/rho_ice = 0.62 | pore-space limit on retention (not fitted) |
 | k | 0.34 W/m/K | conductivity of the buried-heat path, sets G; calibrated on CFM |
 | tau_w | 7 days (1 day in the CFM benchmark) | weather decorrelation time, sets ell_s; property of the forcing, measured (PROMICE), not fitted |
-| rho_ii | 830 kg m-3 | infiltration ice, impermeable (as CFM; not fitted) |
-| f_pf | 0 | optional preferential-flow bypass of the cold wave; 0 in v1.0 (CFM emulation) |
+| rho_imp | 830 kg m-3 | infiltration ice, impermeable (as CFM; not fitted) |
+| f_bypass | 0 | optional preferential-flow bypass of the cold wave; 0 in v1.0 (CFM emulation) |
 
 ## Comparison with CFM
 

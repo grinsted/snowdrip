@@ -28,7 +28,7 @@ r = sd.run(T_m, P_m, SW_m)
 
 ```python
 s = sd.surface_forcing(T_m, P_m, SW_m)                        # the climatological year at the surface
-r = sd.firn(s["S"], s["M"], s["T_sfc"], s["f_c"], s["R"])     # the firn
+r = sd.firn(s["S"], s["M"], s["T_sfc"], s["f_cold"], s["R"])     # the firn
 ```
 
 `surface_forcing()` integrates over Gaussian daily weather (spread `sigma_w`) in each month and returns:
@@ -38,14 +38,14 @@ r = sd.firn(s["S"], s["M"], s["T_sfc"], s["f_c"], s["R"])     # the firn
 | `S`, `R` | m w.e./yr | snowfall and rain (rain above `p.rain_threshold`, 1 °C) |
 | `M` | m w.e./yr | gross melt |
 | `T_sfc` | °C | time-mean surface temperature, mean(min(T, 0)) |
-| `f_c` | – | fraction of the year below 0 °C |
+| `f_cold` | – | fraction of the year below 0 °C |
 | `T_mu` | °C | annual mean air temperature |
 
 Its inputs may carry leading dimensions, `(..., 12)`, to evaluate many climates in one call (e.g. every
 elevation band of a glacier); the outputs then have shape `(...)`. `run()` and `firn()` take one climate at a
 time.
 
-With your own melt model or measured melt, call `firn(S, M, T_sfc, f_c, rain)` directly with annual totals.
+With your own melt model or measured melt, call `firn(S, M, T_sfc, f_cold, rain)` directly with annual totals.
 For daily series (e.g. a weather station), `sd.melt_daily(T_d, S, R, SW_d, n_years=...)` gives the melt with
 the same melt model.
 
@@ -117,15 +117,15 @@ d rho/dz = max[(rho_deep − rho)/ell_d, Herron–Langway rate].
 | parameter | default | change it? |
 |---|---|---|
 | `beta_T_snow`, `beta_SW_snow`, `beta_0_snow` | 2.85 mm/K/day, 0.0546 mm/day per W m⁻², −5.34 mm/day | no: calibrated on PROMICE / GC-Net melt |
-| `beta_T_ice`, `beta_SW_ice` | 6.0 mm/K/day, 0 | only with different forcing (calibrated on FoG with the ERA5 forcing above) |
+| `beta_T_ice`, `beta_SW_ice`, `beta_0_ice` | 6.0 mm/K/day, 0, 0 | with the forcing: these (degree-day ice) for the ERA5 forcing above (FoG); `measured_forcing_params()` for measured or regional-climate-model forcing (7.70 mm/K/day, 0.0585 mm/day per W m⁻², −3.87 mm/day; PROMICE / GC-Net) |
 | `k` | 0.34 W/m/K | no: calibrated on the Community Firn Model |
 | `sigma_w` | 3.05 K | rarely: daily spread of temperature about the monthly mean, fitted to the degree days at PROMICE / GC-Net stations; the snow coefficients belong to it |
 | `tau_w` | 7 days | yes, to match the forcing: decorrelation time of the weather; 7 d for real weather, 1 d for white-noise daily forcing |
 | `rain_threshold` | 1 °C | rarely |
 | `p_max` | 0.62 | no: pore space of fresh snow, 1 − ρ_snow/ρ_ice |
-| `f_pf` | 0 | optional: share of the water that bypasses the winter cold as preferential flow; 0 in v1.0 |
+| `f_bypass` | 0 | optional: share of the water that bypasses the winter cold as preferential flow; 0 in v1.0 |
 
-`tau_w` and `f_pf` move latent heat only: they change temperatures, not retention, runoff or net balance.
+`tau_w` and `f_bypass` move latent heat only: they change temperatures, not retention, runoff or net balance.
 
 ## Recipes
 
@@ -168,7 +168,7 @@ In short; the derivations and the benchmark against CFM are in [model_internals.
 - Near the cold–temperate transition the result is a blend of two states, and the real firn may be in either.
 - In strongly seasonal climates retention can drop by up to about 0.5 m w.e./yr across the equilibrium line,
   where the cold firn above gives way to snow on ice.
-- In the wet percolation zone the default (no preferential flow) tends to be too cold; `f_pf` is the lever.
+- In the wet percolation zone the default (no preferential flow) tends to be too cold; `f_bypass` is the lever.
 
 ## Reference
 
