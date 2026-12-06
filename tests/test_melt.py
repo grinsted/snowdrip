@@ -45,11 +45,11 @@ def test_melt_shortwave():
     assert m1 == pytest.approx(p.beta_T_snow * sd.degree_days(T, SIGMA, T_star), rel=1e-12)
     # pores full: the rest melts as ice, in the same form with the ice coefficients
     S2 = 0.2
-    A = p.p_max * S2 - R
+    M_sat = p.p_max * S2 - R
     Ms = p.beta_T_snow * sd.degree_days(TEMPERATE_T_M, SIGMA, -(p.beta_SW_snow * SW_SUMMER + p.beta_0_snow) / p.beta_T_snow)
     Mi = p.beta_T_ice * sd.degree_days(TEMPERATE_T_M, SIGMA, -(p.beta_SW_ice * SW_SUMMER + p.beta_0_ice) / p.beta_T_ice)
-    assert Ms > A > 0
-    assert _melt_monthly(TEMPERATE_T_M, S2, R, SW_SUMMER, p) == pytest.approx(A + (1 - A / Ms) * Mi, rel=1e-12)
+    assert Ms > M_sat > 0
+    assert _melt_monthly(TEMPERATE_T_M, S2, R, SW_SUMMER, p) == pytest.approx(M_sat + (1 - M_sat / Ms) * Mi, rel=1e-12)
 
 
 def test_vectorised():
@@ -74,8 +74,8 @@ def test_melt_daily():
     for S, R in [(3.0, 0.1), (0.3, 0.05)]:
         Ms = np.sum(np.maximum(p.beta_T_snow * T + p.beta_SW_snow * SW + p.beta_0_snow, 0))
         Mi = np.sum(np.maximum(p.beta_T_ice * T + p.beta_SW_ice * SW + p.beta_0_ice, 0))
-        A = p.p_max * S - R
-        exp = Ms if Ms <= A else A + (1 - A / Ms) * Mi
+        M_sat = p.p_max * S - R
+        exp = Ms if Ms <= M_sat else M_sat + (1 - M_sat / Ms) * Mi
         assert sd.melt_daily(T, S, R, SW, p) == pytest.approx(exp, rel=1e-12)
     q = sd.degree_day_params(sd.Params(sigma_w=SIGMA))
     pdd = np.sum(np.maximum(T, 0))
@@ -88,10 +88,10 @@ def test_ice_shortwave_form():
     assert (p.beta_T_ice, p.beta_SW_ice, p.beta_0_ice) == (7.70e-3, 0.0585e-3, -3.87e-3)
     assert p.beta_T_snow == sd.Params().beta_T_snow and sd.measured_forcing_params(beta_T_ice=1e-3).beta_T_ice == 1e-3
     T, S, R = TEMPERATE_T_M, 0.2, 0.04
-    A = p.p_max * S - R
+    M_sat = p.p_max * S - R
     Ms = p.beta_T_snow * sd.degree_days(T, SIGMA, -(p.beta_SW_snow * SW_SUMMER + p.beta_0_snow) / p.beta_T_snow)
     Mi = p.beta_T_ice * sd.degree_days(T, SIGMA, -(p.beta_SW_ice * SW_SUMMER + p.beta_0_ice) / p.beta_T_ice)
-    assert Ms > A > 0
-    assert _melt_monthly(T, S, R, SW_SUMMER, p) == pytest.approx(A + (1 - A / Ms) * Mi, rel=1e-12)
+    assert Ms > M_sat > 0
+    assert _melt_monthly(T, S, R, SW_SUMMER, p) == pytest.approx(M_sat + (1 - M_sat / Ms) * Mi, rel=1e-12)
     q = sd.degree_day_params(p)
     assert q.beta_0_ice == 0.0 and q.beta_SW_ice == 0.0

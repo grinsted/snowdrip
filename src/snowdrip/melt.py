@@ -4,10 +4,10 @@ Temperature-index melt over a climatological year.
 Snow and ice each have their own coefficients. Daily melt is m = max(0, beta_T T + beta_SW SW + beta_0): degree days
 above the threshold T* = -(beta_SW SW + beta_0) / beta_T. Over Gaussian daily weather (p.sigma_w) about each monthly
 mean the melt potential of snow is M_snow = beta_T_snow PDD(T*_snow), likewise M_ice for ice.
-The surface melts as snow until melt and rain fill the pores of the year's snow, A = max(0, p_max S - R), and as ice
+The surface melts as snow until melt and rain fill the pores of the year's snow, M_sat = max(0, p_max S - R), and as ice
 after that:
 
-    M = min(M_snow, A) + max(0, 1 - A / M_snow) M_ice.
+    M = min(M_snow, M_sat) + max(0, 1 - M_sat / M_snow) M_ice.
 """
 
 import numpy as np
@@ -45,9 +45,9 @@ def degree_days(T_m, sigma_w, T_star=0.0):
 
 
 def _combine(M_snow, M_ice, S, R, p):
-    A = np.maximum(0.0, p.p_max * np.asarray(S, float) - R)
+    M_sat = np.maximum(0.0, p.p_max * np.asarray(S, float) - R)
     with np.errstate(divide="ignore", invalid="ignore"):
-        return np.where(M_snow <= A, M_snow, A + (1.0 - A / M_snow) * M_ice)
+        return np.where(M_snow <= M_sat, M_snow, M_sat + (1.0 - M_sat / M_snow) * M_ice)
 
 
 def _melt_monthly(T_m, S, R, SW_m, p):
