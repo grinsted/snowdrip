@@ -19,6 +19,7 @@ Fluxes in m w.e./yr, depths in m of snow.
 | Q | runoff = M + R - W (RU) |
 | bdot | net accumulation S - M + W |
 | G(ell) | conductive cold supply across depth ell, as an equivalent accumulation |
+| f_d | deep share: fraction of the retained water refreezing at ell_d |
 | H_snow | snowpack thickness S rho_w / rho_snow |
 | ell_c, ell_s, ell_d | winter cold-wave depth, weather-scale depth, deep-source depth |
 | xi | c abs(T_sfc) / L, the Stefan number of the snow: refreezing per unit cold supply |
@@ -31,9 +32,9 @@ T* = -(beta_SW SW + beta_0) / beta_T, which the shortwave radiation lowers below
 snow melts on sunny days with sub-freezing air (half of the melt at KAN_U falls on such days). Over
 the Gaussian daily weather of each month the melt potential of snow is M_snow = beta_T,snow PDD(T*_snow), likewise M_ice for ice
 (`degree_days`, `surface_forcing`). The surface melts as snow until melt and rain fill the pores of
-the year's snow, A = max(0, P_max S - R) of melt, and as ice after that:
+the year's snow, M_sat = max(0, p_max S - R) of melt, and as ice after that:
 
-    M = min(M_snow, A) + max(0, 1 - A / M_snow) M_ice
+    M = min(M_snow, M_sat) + max(0, 1 - M_sat / M_snow) M_ice
 
 The ice coefficients depend on the forcing. With measured or regional-climate-model forcing (Greenland;
 `measured_forcing_params`) ice melts in the same form as snow: the absorbed shortwave at an effective albedo of 0.77
@@ -61,13 +62,13 @@ beta_T,ice x LAPSE_RATE (~39 mm w.e./d/km) rather than beta_T,ice alone.
 
 Annual-mean heat equation for the firn column, burial velocity w = rho_w bdot / rho, surface
 held at T_sfc, no heat flux at depth, and an exponential latent-heat source
-s(z) ~ W_i exp(-z/ell) from water refreezing around depth ell. The exact solution is
+q(z) ~ W_i exp(-z/ell) from water refreezing around depth ell. The exact solution is
 
     T(z) - T_sfc = dT (1 - exp(-z/ell)),    dT = W_i (L/c + abs(T_sfc)) / (bdot + G(ell))
 
 with
 
-    G(ell) = k / ell * yr / (rho_w c)    [m w.e./yr]
+    G(ell) = k / ell * t_yr / (rho_w c)    [m w.e./yr]
 
 Conduction is expressed as the accumulation rate whose advected cold content equals the
 conductive heat loss to the surface across ell. bdot / G is a Peclet number; with ell of a few
@@ -76,7 +77,7 @@ different depths add.
 
 ## Depth scales and conductivity
 
-* **Winter cold-wave depth** ell_c = sqrt(kappa_snow f_cold yr / pi): the depth winter cold reaches
+* **Winter cold-wave depth** ell_c = sqrt(kappa_snow f_cold t_yr / pi): the depth winter cold reaches
   into snow during the cold season. About 1.9 m in the CFM sweep (about 1.5 m in a maritime
   climate).
 * **Weather-scale depth** ell_s = sqrt(kappa_snow tau_w / pi): shallow meltwater refreezes in the
@@ -99,25 +100,25 @@ leaving the active layer, k(rho_deep), would degrade the CFM benchmark (T10m rms
 
 ## Mass
 
-    W_C = min(M + R, P_max S),   P_max = 1 - rho_snow / rho_ice = 0.62
+    W_C = min(M + R, p_max S),   p_max = 1 - rho_snow / rho_ice = 0.62
     bdot = S - M + W,   Q = M + R - W
 
 Retention is limited by water, or by the pore space of the year's snowfall: if melt removes snow
 from the top while its water refreezes in the pores below, the remaining snow is solid ice once
-a fraction P_max of the snowfall has melted (Reeh's P_max). The limit uses the whole winter
+a fraction p_max of the snowfall has melted (Reeh's p_max). The limit uses the whole winter
 snowpack S, not the surviving snow S - M: gross melt includes refrozen ice that melts again in
 the same summer.
 
 ## Cold regime
 
-A share s of the retained water is held beyond the reach of the winter cold and refreezes at
+A share f_d of the retained water is held beyond the reach of the winter cold and refreezes at
 ell_d; the rest refreezes at ell_s, where its latent heat is mostly lost to the surface
 (G(ell_s) with k_snow is about 16 m w.e./yr at tau_w = 7 d, 42 at 1 d). The cold wave decays as exp(-z/ell_c), so averaged
 over the annual layer the share beyond its reach is 1 - (1 - exp(-h))/h. The part of it beyond
 the hard cut-off max(0, 1 - 1/h) has to get into older firn, which is only possible through its
 pores:
 
-    s(h, phi) = (1 - phi) s_closed + phi s_open,    s_closed = max(0, 1 - 1/h),    s_open = 1 - (1 - exp(-h))/h
+    f_d(h, phi) = (1 - phi) f_closed + phi f_open,    f_closed = max(0, 1 - 1/h),    f_open = 1 - (1 - exp(-h))/h
     phi = clip((rho_imp - rho_deep_c) / (rho_imp - rho_snow), 0, 1),   rho_imp = 830 kg m-3
 
 with rho_deep_c the firn density of the cold branch (below) and rho_imp the density of infiltration
@@ -126,12 +127,12 @@ Harper et al. 2012, Machguth et al. 2016). Not the dry-firn pore close-off densi
 layer: if h > 1 all retained rain refreezes at ell_d, otherwise it is split like melt.
 
 Optional preferential flow (`Params.f_bypass`, default 0 = v1.0, the CFM emulation): a fraction f_bypass
-of the remaining water bypasses the cold wave, s' = s + f_bypass (1 - s). This moves latent heat
+of the remaining water bypasses the cold wave, f_d' = f_d + f_bypass (1 - f_d). This moves latent heat
 only (retention, runoff and bdot are unchanged). CFM's bucket scheme has no preferential flow,
 and in Greenland's wet percolation zone v1.0 is too cold (see the paper notes); f_bypass = 0.5
 removes most of that bias at the station-driven PROMICE sites at the cost of the CFM agreement.
 
-    dT_s = (1 - s) W L' / (bdot + G_snow(ell_s)),   dT_d = s W L' / (bdot + G(ell_d)),   L' = L/c + abs(T_sfc)
+    dT_s = (1 - f_d) W Lambda / (bdot + G_snow(ell_s)),   dT_d = f_d W Lambda / (bdot + G(ell_d)),   Lambda = L/c + abs(T_sfc)
     T_deep = min(T_sfc + dT_s + dT_d, 0)
     T(z) = T_deep - dT_s exp(-z/ell_s) - dT_d exp(-z/ell_d)
 
@@ -139,14 +140,15 @@ removes most of that bias at the station-driven PROMICE sites at the cost of the
 
 Wet firn at 0 C below the deep reservoir (depth ~ell_d) lets water through and stays temperate. Its time-mean
 temperature is T_sfc exp(-z/ell_d). Retention is what offsets the cold supply of that profile,
-plus the capillary (irreducible, Coleou and Lesaffre 1998) water carried down with the firn;
+plus the irreducible (capillary) water W_irr = bdot theta / (1 - theta) carried down with the firn, theta the
+irreducible water content of Coleou and Lesaffre (1998) at rho_deep;
 the rest drains:
 
-    W_T = min(M + R, P_max S, xi (bdot_T + G(ell_d)) + capillary export)
+    W_T = min(M + R, p_max S, xi (bdot_T + G(ell_d)) + W_irr)
 
 solved by fixed-point iteration (bdot_T depends on W_T). Just below the ELA bdot_T can be negative
 while the cold branch still accumulates; no firn is then carried down, so the burial term and the
-capillary export use max(bdot_T, 0), and so does the water excess E_T below. In CFM the water held in temperate firn
+irreducible water W_irr use max(bdot_T, 0), and so does the water excess E_T below. In CFM the water held in temperate firn
 is capillary (3-9 % of pore space), not a saturated aquifer: with ponding off, water above the
 irreducible content that reaches an impermeable layer (>= 830 kg m-3, >= 0.4 m) runs off
 immediately, so no slope term is needed.
@@ -161,7 +163,7 @@ This year's snow is accessible; older firn within ell_c in proportion to its ope
 water that runs off over the saturated surface never gets there (which makes the wettest,
 lowest sites warm later than slightly higher ones, as in CFM). The relative water excess of each state:
 
-    E_C = f_access W_C / (xi (bdot_c + G(ell_c))) - 1     > 0: the cold state cannot hold
+    E_C = f_access W_C / (xi (bdot_C + G(ell_c))) - 1     > 0: the cold state cannot hold
     E_T = f_access W_C / (xi (bdot_T + G(ell_d))) - 1     > 0: the temperate state sustains itself
 
 Both positive: temperate; both negative: cold. Where they disagree the model has two states
@@ -205,7 +207,7 @@ densification.
 Where the firn model gives bdot <= 0 no firn survives: seasonal snow lies on ice. `firn()` then
 returns `firn = False` and
 
-    W = min(M + R, P_max S, xi G(ell_d)),    bdot = S - M + W
+    W = min(M + R, p_max S, xi G(ell_d)),    bdot = S - M + W
 
 the cold supply without burial, as the temperate branch at bdot = 0. bdot is monotonic in
 temperature and continuous at the ELA where the firn just above it is temperate. Where it is cold, in
@@ -249,7 +251,7 @@ within 60 m); one crossing is returned.
 | DDF_snow, DDF_ice | 4, 8 mm w.e./K/day | degree-day form (`degree_day_params`), used in the CFM benchmark |
 | rain threshold | 1 C | rain/snow partition (USACE 1956) |
 | PRECIP_FACTOR | 1.70 | input correction in examples/era5_forcing.py (not a model parameter): global multiplier on gridded precipitation: glaciers sit where snow collects (wind drift, avalanches, sub-grid orography); median needed for the FoG winter balances. Precipitation is constant with elevation: a slope-dependent orographic gradient is a possible extension, left out to keep the model easy to apply |
-| P_max | 1 - rho_snow/rho_ice = 0.62 | pore-space limit on retention (not fitted) |
+| p_max | 1 - rho_snow/rho_ice = 0.62 | pore-space limit on retention (not fitted) |
 | k | 0.34 W/m/K | conductivity of the buried-heat path, sets G; calibrated on CFM |
 | tau_w | 7 days (1 day in the CFM benchmark) | weather decorrelation time, sets ell_s; property of the forcing, measured (PROMICE), not fitted |
 | rho_imp | 830 kg m-3 | infiltration ice, impermeable (as CFM; not fitted) |
@@ -275,6 +277,6 @@ is driven with CFM's own snowfall, rain, melt and T_sfc over the averaging windo
   CFM's transition is smoother than the blend there, plausibly from interannual variability.
 * The temperate P = 4 cases are about 1.2 K too cold (CFM's 20 m domain may bias them).
 * Temperate runoff at +100 m is too low (0-0.03 vs 0.18-0.22 of M + R in CFM): the model
-  retains all the water its temperate cold supply and capillary export allow.
+  retains all the water its temperate cold supply and irreducible water allow.
 * The near-surface structure (warm summer layer) is not represented; the model targets T below
   a few metres.

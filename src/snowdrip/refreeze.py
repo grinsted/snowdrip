@@ -17,7 +17,7 @@ Cold firn
 
 Temperate firn
     0 C below ell_d, T_sfc exp(-z/ell_d) above. Retention is what offsets the cold supply,
-    c|T_sfc|/L (bdot + G(ell_d)), plus the capillary water carried down; the rest drains.
+    c|T_sfc|/L (bdot + G(ell_d)), plus the irreducible water W_irr carried down; the rest drains.
 
 Between the two
     The water excess of each state, E_C (cold) and E_T (temperate), decides the regime; where they disagree
@@ -57,10 +57,11 @@ def snow_conductivity(rho):
     return 0.024 - 1.23e-4 * rho + 2.5e-6 * rho**2
 
 
-def capillary_export(rho, bdot):
-    """Irreducible water carried down with the firn [m w.e./yr], Coleou and Lesaffre (1998)."""
-    wmi = 0.057 * (RHO_I - rho) / rho + 0.017
-    return wmi / (1.0 - wmi) * bdot
+def irreducible_water(rho, bdot):
+    """W_irr: irreducible (capillary) water carried down with firn of density rho [m w.e./yr], with the
+    irreducible water content theta of Coleou and Lesaffre (1998)."""
+    theta = 0.057 * (RHO_I - rho) / rho + 0.017
+    return theta / (1.0 - theta) * bdot
 
 
 def refrozen_share(W, bdot):
@@ -139,7 +140,7 @@ def firn(S, M, T_sfc, f_cold, rain=0.0, p=None, z=None, regime=None, **params):
     for _ in range(100):
         rho_deep = RHO_SNOW + (RHO_I - RHO_SNOW) * refrozen_share(W, bdot)
         burial = max(bdot, 0.0)
-        W_new = min(water, p.p_max * S, cold_per_water * (burial + G_T) + capillary_export(rho_deep, burial))
+        W_new = min(water, p.p_max * S, cold_per_water * (burial + G_T) + irreducible_water(rho_deep, burial))
         bdot = S - M + W_new
         if abs(W_new - W) < W_TOL:
             break
