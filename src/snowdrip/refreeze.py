@@ -8,7 +8,7 @@ Mass
 Cold firn
     Water refreezes in two reservoirs: shallow, at the weather-scale skin depth ell_s (refrozen by the next
     cold spell), and deep, at ell_d = H_snow / 2, beyond the reach of the winter cold wave (skin depth ell_c).
-    The deep share is s(h) = 1 - (1 - exp(-h))/h, h = H_snow / ell_c, scaled towards the hard cut-off
+    The deep share is f_d(h) = 1 - (1 - exp(-h))/h, h = H_snow / ell_c, scaled towards the hard cut-off
     max(0, 1 - 1/h) by the open porosity phi of the firn below. Each source warms the firn as
 
         T(z) - T_sfc = dT (1 - exp(-z/ell)),  dT = W_i (L/c + |T_sfc|) / (bdot + G(ell)),
@@ -71,10 +71,10 @@ def refrozen_share(W, bdot):
 def deep_share(h, phi, f_bypass=0.0):
     """Share of the water held beyond the reach of the winter cold, for snowpack thickness h (in skin depths)
     and open porosity phi of the firn below; f_bypass lets a further fraction bypass the cold as preferential flow."""
-    s_closed = max(0.0, 1.0 - 1.0 / h)
-    s_open = 1.0 - (1.0 - np.exp(-h)) / h
-    s = (1.0 - phi) * s_closed + phi * s_open
-    return s + f_bypass * (1.0 - s)
+    f_closed = max(0.0, 1.0 - 1.0 / h)
+    f_open = 1.0 - (1.0 - np.exp(-h)) / h
+    f_d = (1.0 - phi) * f_closed + phi * f_open
+    return f_d + f_bypass * (1.0 - f_d)
 
 
 def temperate_weight(E_C, E_T):
@@ -124,9 +124,9 @@ def firn(S, M, T_sfc, f_cold, rain=0.0, p=None, z=None, regime=None, **params):
 
     # cold branch; retained rain refreezes deep when the snowpack exceeds the cold wave
     Lam = LF / CP - T_sfc
-    share = deep_share(h, phi, p.f_bypass)
+    f_d = deep_share(h, phi, p.f_bypass)
     W_rain = W_c * rain / water if water > 0 else 0.0
-    W_deep = share * (W_c - W_rain) + (W_rain if h > 1 else share * W_rain)
+    W_deep = f_d * (W_c - W_rain) + (W_rain if h > 1 else f_d * W_rain)
     dT_s = (W_c - W_deep) * Lam / (bdot_c + equivalent_burial(k_snow, ell_s))
     dT_d = W_deep * Lam / (bdot_c + equivalent_burial(p.k, ell_d))
     T_deep_c = min(T_sfc + dT_s + dT_d, 0.0)
@@ -170,8 +170,8 @@ def firn(S, M, T_sfc, f_cold, rain=0.0, p=None, z=None, regime=None, **params):
         bdot = S - M + W
         rho, rho_deep = ablation_column_density(z), RHO_I
         T, T_deep = np.full_like(z, np.nan, dtype=float), np.nan
-        w_T = E_C = E_T = phi = share = np.nan
+        w_T = E_C = E_T = phi = f_d = np.nan
     return dict(firn=firn, temperate=bool(firn and w_T >= 0.5), w_T=w_T, E_C=E_C, E_T=E_T, phi=phi,
-                deep_share=share, W=W, runoff=water - W, bdot=bdot, ablation=max(-bdot, 0.0), H_snow=H_snow,
+                deep_share=f_d, W=W, runoff=water - W, bdot=bdot, ablation=max(-bdot, 0.0), H_snow=H_snow,
                 xi=cold_per_water, ell_c=ell_c, ell_s=ell_s, ell_d=ell_d, T_deep=T_deep,
                 T10m=np.interp(10.0, z, T), rho_deep=rho_deep, z=z, T=T, rho=rho)
